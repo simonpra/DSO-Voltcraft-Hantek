@@ -79,9 +79,11 @@ DSO-VOLTCRAFT/
 ├── main.py                              # CLI entry point (--wifi, --sim, --debug)
 ├── requirements.txt                     # Cross-platform dependencies (numpy)
 ├── VERSION                              # Application version
+├── LICENSE                              # MIT License
 ├── AGENTS.md                            # Developer & AI agent architecture guide
 ├── _ASSETS/
-│   └── screenshot_01.png                # Application preview screenshot
+│   ├── screenshot_01.png                # Application preview screenshot
+│   └── circuit_board_50MP.jpg           # High-resolution iDSO1070A PCB teardown photo
 ├── docs/
 │   ├── PROTOCOL_OSCILLOSCOPE.md         # 4B/509B binary oscilloscope wire protocol
 │   ├── PROTOCOL_WIFI_MICO.md            # EMW3162-P WiFi TCP, Bonjour & MiCO HTTP API
@@ -115,4 +117,8 @@ python -m unittest discover -s tests -v
 - **Live Hardware Verification (`IDS01070A V1.08`)** — Extended register bitmasks, EEPROM calibration layout, roll-mode timing, and ACK/retry behavior independently verified against live hardware captures and documented in [`docs/PROTOCOL_OSCILLOSCOPE.md`](docs/PROTOCOL_OSCILLOSCOPE.md).
 - **MXCHIP `EMW3162-P` / `MICO_SPP_2_1` (MiCO OS)** — WiFi TCP SPP bridge (`port 8870`), `_easylink._tcp` Bonjour/mDNS discovery, and HTTP/JSON STA provisioning API (`port 8000`) documented in [`docs/PROTOCOL_WIFI_MICO.md`](docs/PROTOCOL_WIFI_MICO.md).
 - **[NumPy](https://numpy.org/)** — Core numerical processing for voltage scaling, Lanczos-sinc resampling, automated waveform measurements, and trace smoothing filters.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
 

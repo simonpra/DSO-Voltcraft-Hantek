@@ -1,6 +1,6 @@
 # HARDWARE.md — Hantek iDSO1070A / Voltcraft DSO (`IDS01070A V1.08`)
 
-Hardware teardown and PCB inspection notes derived from high-resolution board photography (archived on the `dev` branch) and live hardware probing.
+Hardware teardown and PCB inspection notes derived from the high-resolution board photograph ([_ASSETS/circuit_board_50MP.jpg](../_ASSETS/circuit_board_50MP.jpg)) and live hardware probing.
 
 ---
 
