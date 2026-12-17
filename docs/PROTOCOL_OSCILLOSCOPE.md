@@ -1,6 +1,6 @@
 # PROTOCOL_OSCILLOSCOPE.md — Hantek iDSO1070A / Voltcraft DSO Binary Wire Protocol
 
-Complete binary wire protocol specification for the Hantek iDSO1070 / iDSO1070A / Voltcraft DSO (`IDS01070A V1.08`, `ARM=20160608`, `FPGA=20160518`), extracted from the official Android APK (`Idso1070-v0.56.9.apk`, decompiled with `jadx`) and verified against live hardware over USB CDC and WiFi TCP.
+Complete binary wire protocol specification for the Hantek iDSO1070 / iDSO1070A / Voltcraft DSO (`IDS01070A V1.08`, `ARM=20160608`, `FPGA=20160518`), based primarily on [hhornbacher/idso1070-protocol](https://github.com/hhornbacher/idso1070-protocol), cross-checked against the official Android APK (`Idso1070-v0.56.9.apk`, decompiled with [JADX](https://github.com/skylot/jadx)), and verified against live hardware over USB CDC and WiFi TCP.
 
 - **Related documentation:**
   - [PROTOCOL_WIFI_MICO.md](PROTOCOL_WIFI_MICO.md) — MXCHIP `EMW3162-P` (`MICO_SPP_2_1`) WiFi TCP SPP transport, Bonjour/mDNS discovery, and HTTP/JSON provisioning API

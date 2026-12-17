@@ -108,3 +108,11 @@ DSO-VOLTCRAFT/
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+## References & Acknowledgments
+
+- **[hhornbacher/idso1070-protocol](https://github.com/hhornbacher/idso1070-protocol)** — Primary reference for the Hantek iDSO1070 wire protocol (`Packet.h`, `IDSO1070.h`, `enums.h`, and `USBConnector.h`/`USBConnector.cxx`), framing constants, and command enums.
+- **Official Hantek Android App (`Idso1070-v0.56.9.apk`) & [JADX](https://github.com/skylot/jadx)** — Used to cross-check and complete the 4B/509B binary wire protocol, FPGA register bitmasks, EEPROM calibration page layout, and ACK/retry behavior documented in [`docs/PROTOCOL_OSCILLOSCOPE.md`](docs/PROTOCOL_OSCILLOSCOPE.md).
+- **MXCHIP `EMW3162-P` / `MICO_SPP_2_1` (MiCO OS)** — WiFi TCP SPP bridge (`port 8870`), `_easylink._tcp` Bonjour/mDNS discovery, and HTTP/JSON STA provisioning API (`port 8000`) documented in [`docs/PROTOCOL_WIFI_MICO.md`](docs/PROTOCOL_WIFI_MICO.md).
+- **[NumPy](https://numpy.org/)** — Core numerical processing for voltage scaling, Lanczos-sinc resampling, automated waveform measurements, and trace smoothing filters.
+
