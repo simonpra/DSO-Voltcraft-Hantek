@@ -1,6 +1,6 @@
 # PROTOCOL_OSCILLOSCOPE.md — Hantek iDSO1070A / Voltcraft DSO Binary Wire Protocol
 
-Complete binary wire protocol specification for the Hantek iDSO1070 / iDSO1070A / Voltcraft DSO (`IDS01070A V1.08`, `ARM=20160608`, `FPGA=20160518`), based primarily on [hhornbacher/idso1070-protocol](https://github.com/hhornbacher/idso1070-protocol), cross-checked against the official Android APK (`Idso1070-v0.56.9.apk`, decompiled with [JADX](https://github.com/skylot/jadx)), and verified against live hardware over USB CDC and WiFi TCP.
+Complete binary wire protocol specification for the Hantek iDSO1070 / iDSO1070A / Voltcraft DSO (`IDS01070A V1.08`, `ARM=20160608`, `FPGA=20160518`), based primarily on [hhornbacher/idso1070-protocol](https://github.com/hhornbacher/idso1070-protocol) and independently verified against live hardware over USB CDC and WiFi TCP.
 
 - **Related documentation:**
   - [PROTOCOL_WIFI_MICO.md](PROTOCOL_WIFI_MICO.md) — MXCHIP `EMW3162-P` (`MICO_SPP_2_1`) WiFi TCP SPP transport, Bonjour/mDNS discovery, and HTTP/JSON provisioning API
@@ -9,8 +9,6 @@ Complete binary wire protocol specification for the Hantek iDSO1070 / iDSO1070A 
   - [src/core/protocol/idso1070.py](../src/core/protocol/idso1070.py) — encoder, decoder, calibration, and sample assembler
   - [src/core/device/idso1070_session.py](../src/core/device/idso1070_session.py) — streaming session, ACK/retry state machine, and battery polling
   - [src/core/processor.py](../src/core/processor.py) — voltage scaling and fast-timebase Lanczos-sinc resampling
-
-> **APK architecture note:** In the official Android APK, **100% of the wire protocol** lives in Java (`com.hantek.idso1070.a.*`). Native code (`libidso1070-native-lib.so`) only provides software math/interpolation (`lerp_*`, `measure_*`, `SoftFind*TriggerPosition`).
 
 ---
 
@@ -30,7 +28,7 @@ Both **USB CDC-ACM** and **WiFi TCP SPP** carry the exact same binary protocol:
 - **EEPROM write command `0xEE 0xCC` (509 bytes):** `[0xEE, 0xCC, page, 0x00, data[0..99], 0x00 * 404, 0xCE]`
 
 ### 1.2 Scope → Host Response Frames (509 Bytes)
-Every response (register ACK, EEPROM read, status, or waveform sub-packet) is a fixed **509-byte** frame (`p.java`):
+Every response (register ACK, EEPROM read, status, or waveform sub-packet) is a fixed **509-byte** frame:
 
 | Byte Offset | Size | Value / Meaning |
 |---|---|---|
@@ -40,7 +38,7 @@ Every response (register ACK, EEPROM read, status, or waveform sub-packet) is a 
 | `7..507` | 501 B | Payload (command-specific) |
 | `508` | 1 B | Footer magic: `0xCE` |
 
-> **ACK & retry behavior (`y.java`):** Commands are sent strictly one at a time. The host waits for a 509-byte reply whose bytes `3..6` match all 4 bytes of the sent command (`cmd[0..3]`), discarding in-flight sample packets while commands are executing, and retries on timeout (APK defaults: `1000 ms`, `2000 ms` for EEPROM reads, `5000 ms` for battery polls).
+> **ACK & retry behavior:** Commands are sent strictly one at a time. The host waits for a 509-byte reply whose bytes `3..6` match all 4 bytes of the sent command (`cmd[0..3]`), discarding in-flight sample packets while commands are executing, and retries on timeout (recommended timeouts: `1000 ms`, `2000 ms` for EEPROM reads, `5000 ms` for battery polls).
 
 ---
 
@@ -48,7 +46,7 @@ Every response (register ACK, EEPROM read, status, or waveform sub-packet) is a 
 
 | Byte 0 (`cmd_type`) | Category | Description |
 |---|---|---|
-| `0x55` | **FPGA** | Write FPGA control registers (`h.java`, opcodes `0x01..0x16`) |
+| `0x55` | **FPGA** | Write FPGA control registers (opcodes `0x01..0x16`) |
 | `0x57` | **ARM / State** | STM32F205 queries & power management (battery, ARM version / stop, auto power-off) |
 | `0xAA` | **Control** | FPGA version query (`0x02`) and start continuous sampling (`0x04`) |
 | `0xEE` | **EEPROM** | Read (`0xAA`) and write (`0xCC`) calibration & config pages (`0..77`) |
@@ -57,11 +55,11 @@ Every response (register ACK, EEPROM read, status, or waveform sub-packet) is a 
 
 ## 3. FPGA Register Commands (`0x55 <opcode> <param1> <param2>`)
 
-Defined in `com.hantek.idso1070.a.h` and encoded in `com.hantek.idso1070.a.i`:
+FPGA control register opcodes and parameter encodings:
 
 | Opcode | Enum Name | `param1` | `param2` | Notes |
 |---|---|---|---|---|
-| `0x01` | `FORCE_TRIGGER` | `0x00` | `0x00` | Force immediate trigger (halts active stream if sent mid-capture; unused in APK UI) |
+| `0x01` | `FORCE_TRIGGER` | `0x00` | `0x00` | Force immediate trigger (halts active stream if sent mid-capture; typically unused) |
 | `0x02` | `TRIGGER_MODE` | bitmask | `0x00` | Capture mode, sweep mode, analog/digital mode (see §3.1) |
 | `0x03` | `SET_RELAY` | relay byte | gnd flag | Vertical attenuator relays & AC/DC/GND coupling (see §3.2) |
 | `0x04` | `CHANNEL_SELECTION` | `0..3` | `0x00` | ADC / interleaving channel mode (see §3.3) |
@@ -69,8 +67,8 @@ Defined in `com.hantek.idso1070.a.h` and encoded in `com.hantek.idso1070.a.i`:
 | `0x06` | `CHANNEL_VOLTS_DIV_125` | bitmask | `0x00` | 1-2-5 PGA gain step for CH1 & CH2 (see §3.2) |
 | `0x07` | `PRE_TRIGGER_LENGTH` | `len & 0xFF` | `(len >> 8) & 0xFF` | `int(samples_per_frame * trig_x_pos) + 5` |
 | `0x08` | `POST_TRIGGER_LENGTH` | `len & 0xFF` | `(len >> 8) & 0xFF` | `int(samples_per_frame * (1.0 - trig_x_pos))` |
-| `0x09` | `RAM_START_POSITION` | — | — | Defined in enum, unused in APK |
-| `0x0A` | `RESERVED_DATA_OUTPUT` | — | — | Defined in enum, unused in APK |
+| `0x09` | `RAM_START_POSITION` | — | — | Defined in protocol enum, unused |
+| `0x0A` | `RESERVED_DATA_OUTPUT` | — | — | Defined in protocol enum, unused |
 | `0x0B` | `CH1_PWM` | `pwm & 0xFF` | `(pwm >> 8) & 0x0F` | 12-bit (`0..4095`) CH1 vertical offset DAC |
 | `0x0C` | `CH2_PWM` | `pwm & 0xFF` | `(pwm >> 8) & 0x0F` | 12-bit (`0..4095`) CH2 vertical offset DAC |
 | `0x0D` | `TRIGGER_PWM` | `pwm & 0xFF` | `(pwm >> 8) & 0x0F` | 12-bit (`0..4095`) trigger comparator threshold DAC |
@@ -80,7 +78,7 @@ Defined in `com.hantek.idso1070.a.h` and encoded in `com.hantek.idso1070.a.i`:
 | `0x11` | `SAMPLE_RATE` | bitmask | `0x00` | 125 MHz PLL & 2× interleaved ADC flags (see §3.5) |
 | `0x12` | `FREQ_DIV_LOW` | `div & 0xFF` | `(div >> 8) & 0xFF` | Lower 16 bits of 32-bit timebase divider (see §3.6) |
 | `0x13` | `FREQ_DIV_HIGH` | `(div >> 16) & 0xFF` | `(div >> 24) & 0xFF` | Upper 16 bits of 32-bit timebase divider |
-| `0x14` | `SERIAL_BAUD_RATE` | — | — | Defined in enum, unused in APK |
+| `0x14` | `SERIAL_BAUD_RATE` | — | — | Defined in protocol enum, unused |
 | `0x15` | `RAM_CHANNEL_SELECTION` | mode | `0x00` | `0x00`=CH1+CH2, `0x08`=CH1 only, `0x09`=CH2 only, `0x01`=None |
 | `0x16` | `READ_RAM_COUNT` | `cnt & 0xFF` | `((pkts-1)<<4) \| ((cnt>>8)&0x0F)` | Sample count & packet count per frame (see §3.3) |
 
@@ -112,7 +110,7 @@ Vertical sensitivity uses **three hardware stages** per channel: a 1-2-5 PGA (`0
   - `0b10` (`2`) → `50 mV`, `500 mV`, `5 V`
 
 #### Stage 2: Attenuator Relays (`0x55 0x03 <p1> 0x00`)
-Each channel has **two** independent attenuator relays with **different switching thresholds** (`i.java:12–114`):
+Each channel has **two** independent attenuator relays with **different switching thresholds**:
 
 | Channel | Relay | Low-Range Value | High-Range Value | Switch Threshold |
 |---|---|---|---|---|
@@ -130,7 +128,7 @@ Each channel has **two** independent attenuator relays with **different switchin
 | **CH1** | `p1=0x10, p2=0x00` | `p1=0xEF, p2=0x00` | `p1=0xFF, p2=0x01` |
 | **CH2** | `p1=0x01, p2=0x00` | `p1=0xFE, p2=0x00` | `p1=0xFF, p2=0x02` |
 
-> **Hardware GND note:** On `IDS01070A V1.08`, the `GND` coupling command does not physically ground the ADC input; both the official APK (`u.java:447, 522, 587`) and `DSO-VOLTCRAFT` synthesize a flat trace at `vertical_position` in software when `GND` is selected. Allow ~40 ms settle time after V/div or AC/DC relay transitions to avoid mechanical bounce glitches.
+> **Hardware GND note:** On `IDS01070A V1.08`, the `GND` coupling command does not physically ground the ADC input; `DSO-VOLTCRAFT` synthesizes a flat trace at `vertical_position` in software when `GND` is selected. Allow ~40 ms settle time after V/div or AC/DC relay transitions to avoid mechanical bounce glitches.
 
 #### Vertical Offset & Trigger DAC Mapping (`0x0B`, `0x0C`, `0x0D`)
 Screen positions are clamped to **`[8, 248]`** (`CENTER_SAMPLE = 128`, active span = `240` counts = **`30.0` counts/div** across 8 vertical divisions) and linearly mapped to the 12-bit PWM DAC using EEPROM page 0 calibration bounds `[pwm_low, pwm_high]`:
@@ -145,7 +143,7 @@ $$V = \frac{\text{raw\_adc} - \text{zero\_adc}}{30.0} \cdot V_{\text{div}}$$
 
 ### 3.3 Channel & RAM Readout Selection (`0x04`, `0x15`, `0x16`)
 
-Let `fast_single = (enabled_channels == 1) and (timebase <= 1 us/div)` (`i.java:303–305`):
+Let `fast_single = (enabled_channels == 1) and (timebase <= 1 us/div)`:
 
 - **`CHANNEL_SELECTION` (`0x55 0x04 <p1> 0x00`):**
   - `0x00`: CH1 only AND `fast_single` (200/250 MSa/s interleaved ADC)
@@ -202,7 +200,7 @@ Verified live via rising/falling edge width ratios on `FPGA=20160518`:
 
 32-bit unsigned divider split across `FREQ_DIV_LOW (0x12)` and `FREQ_DIV_HIGH (0x13)` (`sample_rate = 100 MHz / (div + 1)` for `>= 2 us/div`):
 
-| Timebase (`z.java`) | Divider | Timebase | Divider | Timebase | Divider |
+| Timebase | Divider | Timebase | Divider | Timebase | Divider |
 |---|---|---|---|---|---|
 | `5 ns/div .. 2 us/div` | `0` | `500 us/div` | `249` | `500 ms/div` | `249,999` |
 | `5 us/div` | `1` | `1 ms/div` | `499` | `1 s/div` | `499,999` |
@@ -237,7 +235,7 @@ Verified live via rising/falling edge width ratios on `FPGA=20160518`:
 - **`byte[8..507]` (`payload[1..500]`) — 500 unsigned 8-bit ADC samples:**
   - **Dual-channel (8 or 10 packets):** 250 interleaved pairs `[CH1_0, CH2_0, CH1_1, CH2_1, ...]` per packet.
   - **Single-channel (4 or 5 packets):** 500 contiguous samples per packet (~66% higher WiFi FPS than dual-channel: ~15.3 fps vs. ~9.2 fps at `500 us/div`).
-  - **Single-channel interleaved (`<= 1 us/div`):** Applies 256-entry signed LUT correction from EEPROM pages `7–12` (`u.java:77–143`). Live verification on `ARM=20160608 / FPGA=20160518` confirms that odd/even sample swapping (per EEPROM page `4`, `l.b[16]`/`l.b[17]`) is required **only at 250 MSa/s** (`<= 200 ns/div`, `SAMPLE_RATE=0x03`, 125 MHz PLL), whereas **200 MSa/s** (`500 ns .. 1 us/div`, `SAMPLE_RATE=0x02`, 100 MHz PLL) arrives in chronological order. Followed by windowed-sinc interpolation/zoom when `frame_span > 10 * timebase_s`.
+  - **Single-channel interleaved (`<= 1 us/div`):** Applies 256-entry signed LUT correction from EEPROM pages `7–12`. Live verification on `ARM=20160608 / FPGA=20160518` confirms that odd/even sample swapping (per EEPROM page `4`, bytes `16`/`17`) is required **only at 250 MSa/s** (`<= 200 ns/div`, `SAMPLE_RATE=0x03`, 125 MHz PLL), whereas **200 MSa/s** (`500 ns .. 1 us/div`, `SAMPLE_RATE=0x02`, 100 MHz PLL) arrives in chronological order. Followed by windowed-sinc interpolation/zoom when `frame_span > 10 * timebase_s`.
 
 ### 4.2 Streaming & Auto-Trigger Timing Quirks (Verified on `FPGA=20160518`)
 - **Continuous Streaming (`AA 04 00 00`):** Sending `Start Sampling` once puts the FPGA into continuous streaming. Re-sending `AA 04 00 00` mid-stream interrupts in-flight frames and resets the hardware trigger timer. Always send `Stop` (`57 04 00 00`) and drain trailing packets before reconfiguring `0x55` registers or pausing.
@@ -261,7 +259,7 @@ Verified live via rising/falling edge width ratios on `FPGA=20160518`:
 - **Read page:** `EE AA <page> 0x00` (4 bytes) → 100-byte payload in `bytes[7..106]`.
 - **Write page:** `EE CC <page> 0x00 <100 bytes> <404 zero bytes> CE` (509 bytes, valid pages `0..77`).
 
-Startup pages read during handshake (`i.java:404–417` + Page `5` identity):
+Startup pages read during handshake (plus Page `5` identity):
 
 | Page | Contents (`bytes[7..106]`) |
 |---|---|
@@ -269,12 +267,12 @@ Startup pages read during handshake (`i.java:404–417` + Page `5` identity):
 | **`4` (`0x04`)** | 40 little-endian `int16`s (`l.b`): `l.b[16]` (CH1, swap if `== 0`) and `l.b[17]` (CH2, swap if `!= 0`) select odd/even sample swap order in 250 MSa/s interleaved mode |
 | **`5` (`0x05`)** | Null-terminated ASCII identity: `bytes[0..11]` = `user_name` (e.g. `IDSO`), `bytes[12..23]` = `product_name` (e.g. `IDSO1070A`) |
 | **`7, 8, 9`** | CH1 256-byte signed (`int8`) interleaved ADC correction LUT (`100 + 100 + 56` bytes → `l.e[0][0..255]`) |
-| **`10, 11, 12`** | CH2 256-byte signed (`int8`) interleaved ADC correction LUT (`100 + 100 + 56` bytes → `l.e[1][0..255]`) *(Note: APK `v0.56.9` has a copy-paste bug in `u.java:992,999` writing pages 11 & 12 into CH1 instead of CH2; fixed in `DSO-VOLTCRAFT`)* |
+| **`10, 11, 12`** | CH2 256-byte signed (`int8`) interleaved ADC correction LUT (`100 + 100 + 56` bytes) |
 | **`16` (`0x10`)** | `byte[7] == 0` → Auto Power-Off enabled; non-zero (`0xFF`) → disabled |
 
 ---
 
-## 6. Startup Sequence & Auto-Setup (`d.java`)
+## 6. Startup Sequence & Auto-Setup
 
 ### 6.1 Startup Sequence
 1. Stop any lingering stream (`57 04 00 00`) and flush receive buffers.
@@ -283,7 +281,7 @@ Startup pages read during handshake (`i.java:404–417` + Page `5` identity):
 4. Send ordered FPGA config batch (`i.b(nVar)`): channel/RAM selection → V/div 1-2-5 + 4 attenuator relays + CH1/CH2 PWM → sample rate + freq div + pre/post trigger + RAM count → trigger source/mode/level → CH1/CH2 coupling → trigger mode arm → wait ~40 ms on relay changes → `AA 04 00 00` (start continuous sampling).
 5. Poll `57 03 00 00` periodically for battery telemetry / keepalive.
 
-### 6.2 Auto-Setup State Machine (`d.java`)
+### 6.2 Auto-Setup State Machine
 1. Reset to `AUTO` trigger, `AC` coupling, `5 V/div`, `2 us/div`, center vertical (`128`), CH1 only.
 2. **Find CH1 V/div:** Check `60 < Vpp_counts < 224` at `2 us/div` and `10 ms/div`; if too small, step down one V/div toward `10 mV/div` and repeat.
 3. **Find CH2 V/div:** Same loop on CH2 alone.

@@ -1,8 +1,8 @@
 """Hantek IDSO1070 / iDSO1070A / Voltcraft DSO wire protocol encoder and decoder.
 
-Matches the official iDSO1070A binary protocol (see ``docs/PROTOCOL_OSCILLOSCOPE.md``) verified
-against the decompiled Android APK (``v0.56.9``) and live hardware probing over
-USB VCP and WiFi TCP.
+Matches the iDSO1070A binary protocol (see ``docs/PROTOCOL_OSCILLOSCOPE.md``),
+based on hhornbacher/idso1070-protocol and verified against live hardware over
+USB CDC and WiFi TCP.
 """
 
 from __future__ import annotations
@@ -406,7 +406,7 @@ class DeviceCalibration:
             offset = (page - 7) * 100
             self.ch1_interleave_lut[offset : offset + chunk.size] = chunk
         elif page in (10, 11, 12) and "lut_chunk" in pkt.data:
-            # Note: Fixes APK v0.56.9 u.java copy-paste bug where pages 11-12 overwrote CH1.
+            # Store all three CH2 interleaved LUT pages (10, 11, 12) into ch2_lut.
             chunk = np.asarray(pkt.data["lut_chunk"], dtype=np.int8)
             offset = (page - 10) * 100
             self.ch2_interleave_lut[offset : offset + chunk.size] = chunk
@@ -923,7 +923,7 @@ def build_config_commands(
     config: ScopeConfig,
     calibration: DeviceCalibration | None = None,
 ) -> list[bytes]:
-    """Build the ordered FPGA configuration sequence matching APK ``i.b(nVar)``."""
+    """Build the ordered FPGA configuration command sequence for ``config``."""
     cal = calibration or DeviceCalibration()
     ch1_pwm0, ch1_pwm1 = cal.ch1_pwm[int(config.ch1.vdiv)]
     ch2_pwm0, ch2_pwm1 = cal.ch2_pwm[int(config.ch2.vdiv)]

@@ -221,7 +221,7 @@ class IDSO1070StreamSession:
     ) -> ParsedPacket | None:
         """Transmit one command and wait for an exact 4-byte echo ACK (with retries).
 
-        Matches official APK ``y.java`` behavior: verifies ``bytes[3..6] == cmd[0..3]``
+        Verifies ``bytes[3..6] == cmd[0..3]`` on incoming 509-byte packets and
         and discards in-flight waveform sample packets while commands are executing.
         """
         expected_echo = cmd[:4]
@@ -350,7 +350,7 @@ class IDSO1070StreamSession:
         # Stop any lingering stream from a previous session before handshake.
         self._stop_streaming(transport, rx_buf, assembler, roll_buffer=roll_buffer)
 
-        # Handshake matching APK i.a(nVar): FPGA version, calibration/LUT/config
+        # Handshake sequence: FPGA version, calibration/LUT/config
         # EEPROM pages (0, 4, 5, 7..12, 16), ARM version, and initial battery poll.
         init_sequence: list[tuple[bytes, float]] = [
             (cmd_read_fpga_version(), 0.8),
